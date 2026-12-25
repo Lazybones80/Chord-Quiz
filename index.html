@@ -33,15 +33,20 @@ button:focus-visible{outline:2px solid var(--cream)}
 .level{display:block;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px}
 .level small{display:block;font-weight:400;opacity:.8;margin-top:4px}
 #name{text-align:center;font-size:28px;padding:5px;border-bottom:2px solid var(--blue)}
-#slots{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 8px 8px}
+#slots{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:26px 8px 0}
 .slot{width:40%;height:68px;background:#21343b;font-size:28px}
 #slots.three .slot:first-child{margin:0 30%}
 .slot small{font-size:13px;opacity:.55}
+.slot.on{border-color:var(--cream)}
+.slot.move{touch-action:none;-webkit-touch-callout:none}
 .slot.ok{background:#355250}.slot.bad{background:#633951}
-#msg{text-align:center;min-height:44px;padding:2px 8px 12px;line-height:30px;font-size:20px;color:var(--blue);font-weight:600}
-.row{display:flex;gap:6px;margin:0 0 32px}
+#msg{text-align:center;min-height:38px;padding:6px 8px 2px;line-height:30px;font-size:20px;color:var(--blue);font-weight:600}
+.row{display:flex;gap:6px;margin:0 0 32px;overflow-x:clip}
 .row button{flex:1;height:58px;font-size:22px;padding:0;background:#2a365c;touch-action:none;-webkit-touch-callout:none}
 .row button.drag{background:#5c508e;border-color:var(--cream)}
+.row button.lit{box-shadow:inset 0 -4px var(--cream),0 3px 6px #0006}
+.row button.root{position:relative}
+.row button.root::after{content:"";position:absolute;left:50%;bottom:12px;width:16px;height:2px;margin-left:-8px;border-radius:2px;background:var(--cream)}
 label{display:flex;justify-content:space-between;align-items:center;padding:16px;gap:12px}
 select{font:inherit;color:var(--cream);background:#2a365c;border:1px solid var(--blue);border-radius:10px;padding:8px}
 h3{margin:24px 4px 0;font-size:17px;color:var(--blue)}
@@ -63,6 +68,7 @@ input:checked[type=checkbox]::after{left:27px;background:var(--cream)}
 #reset{width:100%;height:34px;margin-top:8px;background:#633951}
 #board{flex:1 1 0;position:relative}
 #neck{position:absolute;inset:0;width:100%;height:100%}
+#neck{touch-action:none;-webkit-touch-callout:none}
 #neck .m{opacity:0}
 [hidden]{display:none!important}
 </style></head><body><main>
@@ -102,7 +108,14 @@ const show=a=>a?L[a.l]+acc(a.a):"";
 let S={goal:10,roots:"all",day:"",done:0,auto:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem("chordQuiz")))}catch(e){}
 const save=()=>{try{localStorage.setItem("chordQuiz",JSON.stringify(S))}catch(e){}};
-let level=null,view="menu",ans,got,labels,cur,checked,last="",timer,q;
+let level=null,view="menu",ans,got,labels,cur,checked,last="",timer,q,explore=false;
+const live=()=>!checked||explore;
+// name of the chord now in the slots, or just its notes
+function chordName(){
+  const [r,...rest]=got;
+  const hit=Object.values(T).find(([,iv])=>iv.length===rest.length&&iv.every(([st,semi],i)=>rest[i].l===(r.l+st)%7&&(PC[rest[i].l]+rest[i].a-PC[r.l]-r.a-semi+24)%12===0));
+  return hit?show(r)+" "+hit[0]:got.map(show).join("  ");
+}
 
 function count(){
   const d=new Date().toDateString();
@@ -124,8 +137,13 @@ let queue=[],queueFor="";
 // share of wrong answers, softened so a single miss doesn't dominate
 const miss=k=>{const [c,t]=S.stats[k]||[0,0];return (t-c)/(t+2)};
 const weakness=([r,t])=>{const k=[miss("R"+r),miss("T"+t)];if(S.stats["Q"+r+t])k.push(miss("Q"+r+t));return k.reduce((a,b)=>a+b)/k.length};
+// chords spelled with a double sharp or flat can't be entered, so they are never asked
+const single=([r,t])=>{
+  const l=L.indexOf(r[0]),a=r[1]==="#"?1:r[1]==="b"?-1:0;
+  return T[t][1].every(([st,semi])=>Math.abs(((PC[l]+a+semi-PC[(l+st)%7])%12+18)%12-6)<=1);
+};
 function block(){
-  const pool=(S.roots==="nat"?ROOTS.filter(r=>r.length<2):ROOTS).flatMap(r=>LV[level][1].map(t=>[r,t]));
+  const pool=(S.roots==="nat"?ROOTS.filter(r=>r.length<2):ROOTS).flatMap(r=>LV[level][1].map(t=>[r,t])).filter(single);
   const one=()=>pick(pool),other=(from,x)=>pick(from.filter(y=>y+""!==x+""));
   const roll=Math.random();
   if(roll<.3){
@@ -155,25 +173,40 @@ function question(){
     return{l:nl,a:diff};
   })];
   labels=["Root",type==="sus2"?"Second":type==="sus4"?"Fourth":"Third","Fifth","Seventh"];
-  got=ans.map(()=>null);cur=0;checked=false;for(let k=0;k<4;k++)mark(k,null);
+  got=ans.map(()=>null);cur=0;checked=false;explore=false;for(let k=0;k<4;k++)mark(k,null);
   $("name").textContent=show(ans[0])+" "+name;$("name").style.background=col;
   $("msg").textContent="";
   draw();
 }
 function draw(){
+  pads.forEach((p,i)=>p.classList.toggle("lit",got.some(g=>g&&g.l===i)));
+  pads.forEach((p,i)=>p.classList.toggle("root",got[0]?.l===i));
   if(got.some(g=>g))for(let k=0;k<4;k++)mark(k,got[k]);
   $("slots").className=ans.length===3?"three":"";
   $("slots").replaceChildren(...ans.map((t,i)=>{
     const b=document.createElement("button");
-    b.className="slot"+(checked?(got[i].l===t.l&&got[i].a===t.a?" ok":" bad"):i===cur?" on":"");
+    b.className="slot"+(explore?(i===cur?" on":""):checked?(got[i].l===t.l&&got[i].a===t.a?" ok":" bad"):i===cur?" on":"");
+    if(checked&&(i===1||i===2))b.classList.add("move");
     if(got[i])b.textContent=show(got[i]);
     else b.innerHTML=`<small>${labels[i]}</small>`;
-    b.onclick=()=>{if(!checked){cur=i;got[i]=null;mark(i,null);draw()}};
+    b.onclick=()=>{
+      if(!checked){cur=i;got[i]=null;mark(i,null);draw()}
+      else if(i===1||i===2){clearTimeout(timer);explore=true;cur=i;draw()}
+    };
     return b;
   }));
 }
+// after the answer, a letter without a swipe means the chord's own note: C gives C♯ if the chord has C♯
+function dflt(l,a){
+  if(a||!explore)return a;
+  const t=ans[cur].l===l?ans[cur]:ans.find(t=>t.l===l);
+  return t?t.a:0;
+}
 function enter(l,a){
-  if(checked)return;
+  if(checked){
+    if(explore){got[cur]={l,a:dflt(l,a)};$("msg").textContent=chordName();draw()}
+    return;
+  }
   got[cur]={l,a};
   const empty=got.indexOf(null);
   if(empty>=0)cur=empty;
@@ -189,47 +222,152 @@ function enter(l,a){
   }
   draw();
 }
-// slide sideways to change note; down = flat, up = sharp, further = double; applied on release
+// after answering, slide the 3rd or 5th block up or down: one fret for every 24px
+let from=null;
+$("slots").onpointerdown=e=>{
+  const i=[...$("slots").children].indexOf(e.target.closest("button"));
+  if(!checked||i<1||i>2)return;
+  clearTimeout(timer);explore=true;cur=i;
+  from={y:e.clientY,l:got[i].l,a:got[i].a,n:0};
+  $("slots").setPointerCapture(e.pointerId);draw();
+};
+// move the 3rd or 5th by n frets from where the drag began
+function shift(n){
+  if(n===from.n)return;
+  from.n=n;
+  const pc=(PC[from.l]+from.a+n+120)%12;
+  // natural if there is one, otherwise sharp going up and flat going down
+  let l=PC.indexOf(pc),a=0;
+  if(!n){l=from.l;a=from.a}
+  else if(l<0){a=n>0?1:-1;l=PC.indexOf((pc-a+12)%12)}
+  const t=ans[cur];
+  if((PC[t.l]+t.a+12)%12===pc){l=t.l;a=t.a}
+  got[cur]={l,a};$("msg").textContent=chordName();draw();
+}
+$("slots").onpointermove=e=>{if(from&&from.y!==undefined)shift(Math.round((from.y-e.clientY)/24))};
+// or drag any 3 or 5 dot along its string
+$("neck").onpointerdown=e=>{
+  if(!checked)return;
+  let best=null,near=24;
+  $("neck").querySelectorAll(".m").forEach((g,i)=>{
+    const k=i/24|0;
+    if((k!==1&&k!==2)||g.style.opacity!=="1")return;
+    const r=g.getBoundingClientRect(),d=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2);
+    if(d<near){near=d;best=k}
+  });
+  if(best===null)return;
+  ready=false;clearTimeout(timer);explore=true;cur=best;
+  from={x:e.clientX,l:got[best].l,a:got[best].a,n:0};
+  $("neck").setPointerCapture(e.pointerId);draw();
+};
+$("neck").onpointermove=e=>{if(from&&from.x!==undefined)shift(Math.round((e.clientX-from.x)/($("neck").getScreenCTM().a*343/12)))};
+for(const id of["slots","neck"])$(id).onpointerup=$(id).onpointercancel=()=>{from=null};
+// slide sideways to change note (natural only); down = flat, up = sharp; applied on release
 const pads=[...L].map((n,i)=>{
   const b=document.createElement("button");b.textContent=n;
-  b.onclick=e=>{if(e.detail===0)enter(i,0)};
+  b.onclick=e=>{if(e.detail===0){explorePads(i);enter(i,0)}};
   $("letters").append(b);
   return b;
 });
-let y=null,a=0,note=0;
+let y=null,px=0,py=0,a=0,note=0;
+// after the answer, pressing the letter of the 3rd or 5th moves the highlight to it;
+// any other letter changes the highlighted note (the 3rd to begin with)
+const explorePads=l=>{
+  if(!checked)return;
+  clearTimeout(timer);
+  const was=explore?cur:1,uses=i=>got[i].l===l;
+  explore=true;
+  cur=uses(was)?was:[1,2].find(uses)??was;
+  draw();
+};
 const unmark=()=>pads.forEach((b,i)=>{b.textContent=L[i];b.classList.remove("drag")});
 const peek=()=>{
   unmark();
-  if(!checked){
+  if(live()){
     if(got.every(g=>!g))for(let k=0;k<4;k++)if(k!==cur)mark(k,null);
-    mark(cur,{l:note,a});
+    mark(cur,{l:note,a:dflt(note,a)});
   }
-  pads[note].classList.add("drag");pads[note].textContent=L[note]+acc(a);
-  if(!checked)$("slots").children[cur].textContent=pads[note].textContent;
+  pads[note].classList.add("drag");pads[note].textContent=L[note]+acc(live()?dflt(note,a):a);
+  if(live())$("slots").children[cur].textContent=pads[note].textContent;
+};
+// sliding past either end rolls the row, bringing the note from the other end in from off screen
+const under=x=>{
+  const c=[...$("letters").children],b=c.find(b=>x<b.offsetLeft+b.offsetWidth+3)||c[6];
+  return pads.indexOf(b);
+};
+let edge=0,roller,sx=0,sy=0,slid=false;
+// turn the row t places (positive: letters move left), gliding, with the leaving buttons fading out
+let turn=0;
+const glide={duration:220,easing:"cubic-bezier(.25,.8,.25,1)"};
+const move=t=>{
+  if(!t)return;
+  const r=$("letters"),c=[...r.children],far=t*(pads[1].offsetWidth+6);
+  for(const b of t>0?c.slice(0,t):c.slice(t)){
+    const g=b.cloneNode(true);
+    g.setAttribute("aria-hidden","true");
+    g.style.cssText=`position:absolute;left:${b.offsetLeft}px;top:${b.offsetTop}px;width:${b.offsetWidth}px;height:${b.offsetHeight}px;padding:0;font-size:22px;background:#2a365c;pointer-events:none`;
+    document.body.append(g);
+    const out=g.animate?.([{opacity:1},{transform:`translateX(${-far}px)`,opacity:0}],glide);
+    if(out)out.onfinish=()=>g.remove();else g.remove();
+  }
+  for(let i=0;i<Math.abs(t);i++)if(t>0)r.append(r.firstElementChild);else r.prepend(r.lastElementChild);
+  for(const b of r.children){b.getAnimations?.().forEach(x=>x.cancel());b.animate?.([{transform:`translateX(${far}px)`},{transform:"none"}],glide)}
+};
+const home=()=>{move(-turn);turn=0};
+const roll=d=>{
+  const r=$("letters");
+  move(d);turn=(turn+d)%7;
+  note=pads.indexOf(d>0?r.lastElementChild:r.firstElementChild);
+  y=py;a=0;peek();
+};
+const stopRoll=()=>{clearInterval(roller);edge=0};
+const atEdge=e=>{
+  const dx=e.clientX-sx;
+  if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(e.clientY-sy))slid=true;
+  const c=$("letters").children,last=c[6];
+  const d=!slid||a||off?0:e.clientX>last.offsetLeft+last.offsetWidth-8?1:e.clientX<c[0].offsetLeft+8?-1:0;
+  if(d!==edge)stopRoll();
+  // coming back in past the middle of the end button puts C to B back where they were
+  const end=turn>0?last:c[0],middle=end.offsetLeft+end.offsetWidth/2;
+  if(!d&&!a&&!off&&(turn>0?e.clientX<middle:turn<0&&e.clientX>middle)){
+    home();note=under(e.clientX);y=py=e.clientY;px=e.clientX;peek();
+  }
+  if(d===edge)return;
+  edge=d;
+  // one note straight away, then more for as long as the finger stays there
+  if(d){py=e.clientY;roll(d);roller=setInterval(()=>roll(d),500)}
 };
 // sliding to the bottom edge of the screen cancels the selection
 let off=false;
-const restore=()=>{unmark();draw();if(!checked)mark(cur,got[cur])};
+const restore=()=>{unmark();draw();if(live())mark(cur,got[cur])};
 const track=e=>{
   off=e.clientY>innerHeight-18;
   if(off){restore();return}
-  const i=pads.findIndex(b=>e.clientX<b.getBoundingClientRect().right+3);
-  note=i<0?6:i;
+  const n=under(e.clientX);
+  // each swipe direction does one job, judged every 8px: sideways picks the note,
+  // up and down picks the accidental without ever changing the note
+  const dx=e.clientX-px,dy=e.clientY-py;
+  if(e.type==="pointerdown")note=n;
+  else if(Math.hypot(dx,dy)>=8){
+    // only a steep stroke counts as up or down; a slanted slide is still sideways
+    if(Math.abs(dy)<1.5*Math.abs(dx)){
+      if(n!==note){note=n;y=e.clientY}else y+=dy;
+    }
+    px=e.clientX;py=e.clientY;
+  }
   const d=y-e.clientY,m=Math.abs(d);
-  // double accidentals need a long drag; downward it shortens only if the screen edge is close
-  const far=d>0?90:Math.min(90,Math.max(50,innerHeight-y-38));
-  a=m<24?0:Math.sign(d)*(m<far?1:2);
+  a=m<24?0:Math.sign(d);
   peek();
 };
 const row=$("letters");
-row.onpointerdown=e=>{y=e.clientY;e.target.setPointerCapture(e.pointerId);track(e)};
-row.onpointermove=e=>{if(y!==null)track(e)};
-const reset=()=>{y=null;restore()};
+row.onpointerdown=e=>{stopRoll();sx=e.clientX;sy=e.clientY;slid=false;const i=pads.findIndex(b=>e.clientX<b.getBoundingClientRect().right+3);explorePads(i<0?6:i);y=py=e.clientY;px=e.clientX;row.setPointerCapture(e.pointerId);track(e)};
+row.onpointermove=e=>{if(y!==null){track(e);atEdge(e)}};
+const reset=()=>{y=null;stopRoll();home();restore()};
 row.onpointerup=e=>{if(y===null)return;track(e);reset();if(!off)enter(note,a)};
 row.onpointercancel=()=>{if(y!==null)reset()};
 // next question: tap anywhere (except the header), or automatic
 let ready=false;
-document.addEventListener("pointerdown",e=>{ready=!S.auto&&view==="quiz"&&checked&&!e.target.closest("header")},true);
+document.addEventListener("pointerdown",e=>{ready=(!S.auto||explore)&&view==="quiz"&&checked&&!e.target.closest(explore?"header,#slots,#letters":"header,#letters,#slots button:nth-child(n+2):nth-child(-n+3)")},true);
 document.addEventListener("click",e=>{if(ready){ready=false;e.stopPropagation();question()}},true);
 document.querySelector("main").onclick=()=>{}; // lets iOS send taps on blank areas
 const advLabel=()=>$("adv").textContent=S.auto?"Automatic":"On tap";
@@ -289,38 +427,53 @@ const SETY=(j,r)=>gap+j*(40+gap)+r*20,OPEN=[4,11,7,2,9,4];
     s+=`<rect x="19" y="${-2}" width="3" height="44" rx="1.5" fill="#9d957b"/>`;
     s+='</g>';
   }
-  $("neck").innerHTML=s+'<path id="links" fill="none" stroke="#efdfac" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/>'+[0,1,2,3].map(k=>('<g class="m">'+(k?'<circle r="8" fill="#efdfac"/>':'<rect x="-8" y="-8" width="16" height="16" rx="3" fill="#efdfac"/>')+'<text y="4.6" text-anchor="middle" font-size="13" font-weight="700" fill="#191f2d"></text></g>').repeat(24)).join("");
+  $("neck").innerHTML=s+'<path id="links" fill="none" stroke="#efdfac" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/><path id="wrap" fill="none" stroke="#efdfac" stroke-width="3" stroke-dasharray="6 5" opacity=".65"/>'+[0,1,2,3].map(k=>('<g class="m">'+(k?'<circle r="8" fill="#efdfac"/>':'<rect x="-8" y="-8" width="16" height="16" rx="3" fill="#efdfac"/>')+'<text y="4.6" text-anchor="middle" font-size="13" font-weight="700" fill="#191f2d"></text><path class="v" fill="none" stroke="#191f2d" stroke-width="1.7" stroke-linecap="round"/><path class="h" fill="none" stroke="#191f2d" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>').repeat(24)).join("");
 }
 // each chord tone has its own layer: one marker per string in every set
 const layer=[];
 // join each close-voiced triad shape (root position and inversions) on every string set
 function link(){
-  let d="";
+  let d="",w="";
   const used=new Set();
   if(ans&&ans.length===3&&layer[0]&&layer[1]&&layer[2]){
-    const p=[...new Set([0,1,2].map(k=>(PC[layer[k].l]+layer[k].a+12)%12))].sort((a,b)=>a-b);
+    // doubled notes are kept, so two matching notes still make a shape
+    const p=[0,1,2].map(k=>(PC[layer[k].l]+layer[k].a+12)%12).sort((a,b)=>a-b);
     const open=[64,59,55,50,45,40];
-    if(p.length===3)for(let j=0;j<4;j++)for(let f=0;f<=12;f++){
-      const i=p.indexOf((open[j+2]+f)%12);
-      if(i<0)continue;
+    for(let j=0;j<4;j++)for(let f=0;f<=12;f++){
+      for(let i=0;i<3;i++){
+      if(p[i]!==(open[j+2]+f)%12)continue;
       let pitch=open[j+2]+f;
       const frets=[0,0,f];
       for(const r of[1,0]){
-        pitch+=(p[(i+2-r)%3]-pitch%12+12)%12;
+        pitch+=(p[(i+2-r)%3]-pitch%12+12)%12||12;
         frets[r]=pitch-open[j+r];
       }
-      if(frets.every(x=>x>=0&&x<=12)&&frets.forEach((x,r)=>used.add(`${j} ${r} ${x}`))===undefined)d+="M"+frets.map((x,r)=>`${x?22+(x-.5)*343/12:8} ${SETY(j,r)}`).join("L");
-    }
+      if(frets.every(x=>x>=0&&x<=12)&&frets.forEach((x,r)=>used.add(`${j} ${r} ${x}`))===undefined){
+        const at=(x,r)=>`${x?22+(x-.5)*343/12:8} ${SETY(j,r)}`,far=x=>22+(x-.5)*343/12;
+        for(const r of[0,1]){
+          const u=frets[r]<frets[r+1]?r:r+1,v=2*r+1-u,lo=frets[u],hi=frets[v];
+          if(hi-lo<=4)d+="M"+at(lo,u)+"L"+at(hi,v);
+          // too far to reach: dash off the right edge, and back in from the left to the low note
+          else w+=`M${at(hi,v)}L${far(lo+12)} ${SETY(j,u)}M${at(lo,u)}L${far(hi-12)} ${SETY(j,v)}`;
+        }
+      }
+    }}
   }
   $("links").setAttribute("d",d);
+  $("wrap").setAttribute("d",w);
   // fade any marker that no line touches
   $("neck").querySelectorAll(".m").forEach((g,i)=>{
     const o=g.style.opacity;
     if(!o||o==="0")return;
     // a solid dim colour, not transparency, so the string stays hidden underneath
-    g.firstChild.setAttribute("fill",!d||used.has(`${i%12/3|0} ${i%3} ${g.dataset.f}`)?"#efdfac":"#646259");
+    g.firstChild.setAttribute("fill",!used.size||used.has(`${i%12/3|0} ${i%3} ${g.dataset.f}`)?"#efdfac":"#646259");
   });
 }
+// [thin strokes, heavy strokes]
+const ACC={
+  "♭":["M-2.8-6V5","M-2.6 .2C0-2.2 3.4-1.4 3 1.1C2.7 2.9 .2 4.2-2.6 5.2"],
+  "♯":["M-2.1-5V6M2.1-6V5","M-4.6-1.2L4.6-3M-4.6 3L4.6 1.2"]
+};
 function mark(k,n){
   layer[k]=n;
   [...$("neck").querySelectorAll(".m")].slice(k*24,k*24+24).forEach((g,i)=>{
@@ -332,8 +485,15 @@ function mark(k,n){
     g.dataset.x=open?8:22+(f-.5)*343/12;
     g.style.transform=`translate(${g.dataset.x}px,${SETY(j,r)}px)`;
     g.style.opacity=1;
-    // chord degree: 1, 3 (2 or 4 in sus chords), 5, 7
-    g.querySelector("text").textContent=[1,{Second:2,Fourth:4}[labels[1]]||3,5,7][k];
+    // the root (square) and the chord's own tones show their letter; only a changed note that is
+    // sharp or flat shows the accidental (nothing is judged until the answer is in)
+    const own=ans[k]&&n.l===ans[k].l&&n.a===ans[k].a;
+    const sign=k&&checked&&!own?{"-1":"♭",1:"♯"}[n.a]||"":"";
+    const t=g.querySelector("text");
+    // an altered note shows only its accidental, drawn centred on the icon (fonts differ per phone)
+    t.textContent=sign?"":L[n.l];
+    const [v,h]=ACC[sign]||["",""];
+    g.querySelector(".v").setAttribute("d",v);g.querySelector(".h").setAttribute("d",h);
 
   });
   link();
