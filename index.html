@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chord Quiz</title>
+<meta name="claude:search" content="A chord spelling quiz for guitar and music theory practice. Pick a level and tap or drag note pads to spell triads, suspended chords and sevenths. Dark navy theme with rounded square pads.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#191f2d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chord Quiz">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="msapplication-TileImage" content="icons/mstile-150.png">
+<meta name="msapplication-TileColor" content="#191f2d">
+<style>
+:root{color-scheme:dark;--bg:#191f2d;--cell:#232937;--blue:#6588e4;--cream:#efdfac;--panel:#14171e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--cream);font:17px -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+main{max-width:440px;margin:auto;padding:12px;display:flex;flex-direction:column;min-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+#quiz{flex:1;display:flex;flex-direction:column}
+header{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;margin-bottom:14px;font-weight:600}
+button{font:inherit;font-weight:700;color:var(--cream);border:1px solid #ffffff22;border-radius:12px;background:#30425a;box-shadow:inset 0 -4px #0004,0 3px 6px #0006;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:2px solid var(--cream)}
+.ic{height:48px;font-size:24px}
+.ic,.slot{display:flex;align-items:center;justify-content:center;padding:0 0 4px;line-height:1}
+.ic svg{width:24px;height:24px}
+.box{border:2px solid var(--blue);border-radius:18px;overflow:hidden;background:var(--cell)}
+.level{display:block;width:100%;text-align:left;padding:14px 16px;margin-bottom:10px}
+.level small{display:block;font-weight:400;opacity:.8;margin-top:4px}
+#name{text-align:center;font-size:28px;padding:5px;border-bottom:2px solid var(--blue)}
+#slots{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 8px 8px}
+.slot{width:40%;height:68px;background:#21343b;font-size:28px}
+#slots.three .slot:first-child{margin:0 30%}
+.slot small{font-size:13px;opacity:.55}
+.slot.ok{background:#355250}.slot.bad{background:#633951}
+#msg{text-align:center;min-height:44px;padding:2px 8px 12px;line-height:30px;font-size:20px;color:var(--blue);font-weight:600}
+.row{display:flex;gap:6px;margin:0 0 32px}
+.row button{flex:1;height:58px;font-size:22px;padding:0;background:#2a365c;touch-action:none;-webkit-touch-callout:none}
+.row button.drag{background:#5c508e;border-color:var(--cream)}
+label{display:flex;justify-content:space-between;align-items:center;padding:16px;gap:12px}
+select{font:inherit;color:var(--cream);background:#2a365c;border:1px solid var(--blue);border-radius:10px;padding:8px}
+h3{margin:24px 4px 0;font-size:17px;color:var(--blue)}
+#custom p{margin:0;padding:14px 4px;border-block:1px solid #ffffff22}
+#custom label{padding:14px 4px}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:56px;height:32px;margin:0;border-radius:10px;background:var(--panel);border:1px solid var(--blue);position:relative;flex:none}
+input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:7px;background:#30425a}
+input:checked[type=checkbox]{background:#5c508e}
+input:checked[type=checkbox]::after{left:27px;background:var(--cream)}
+#start{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:100%;height:56px;margin-top:16px;background:#5c508e}
+#start:disabled{opacity:.4}
+#stats{padding:10px 12px;margin-top:14px;font-size:14px}
+#stats div{display:flex;justify-content:space-between;gap:8px}
+#stats .tabs{margin:8px 0}
+.tabs button{flex:1;height:34px}
+.tabs button.sel{background:#5c508e}
+#stats .list{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;row-gap:0;align-content:start;height:234px}
+.list div{height:26px;align-items:center;border-bottom:1px solid #ffffff14}
+#reset{width:100%;height:34px;margin-top:8px;background:#633951}
+#board{flex:1 1 0;position:relative}
+#neck{position:absolute;inset:0;width:100%;height:100%}
+#neck .m{opacity:0}
+[hidden]{display:none!important}
+</style></head><body><main>
+<header><button class="ic" id="back" aria-label="Back">‹</button><div id="count"></div><button class="ic" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></header>
+<section id="menu"></section>
+<section id="set" class="box" hidden>
+<label>Daily goal<select id="goal"><option>10</option><option>20</option><option>50</option><option>100</option></select></label>
+<label>Roots<select id="roots"><option value="all">All, with ♯ and ♭</option><option value="nat">Naturals only</option></select></label>
+<label>Next question<button id="adv" style="padding:8px 16px;min-width:130px"></button></label>
+</section>
+<section id="stats" class="box" hidden></section>
+<section id="custom" hidden><p>Choose which chord types you would like to practise</p><div id="opts"></div><button id="start">Let’s go</button></section>
+<section id="quiz" hidden>
+<div class="box"><div id="name"></div><div id="slots"></div><div id="msg" aria-live="polite"></div></div>
+<div id="board"><svg id="neck" viewBox="0 0 366 236" role="img" aria-label="Four three-string fretboard sets, 12 frets"></svg></div>
+<div class="row" id="letters"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const L="CDEFGAB",PC=[0,2,4,5,7,9,11];
+// [name, [letter steps, semitones] per tone, header colour]
+const T={
+maj:["Major",[[2,4],[4,7]],"#2a365c"],
+min:["Minor",[[2,3],[4,7]],"#21343b"],
+dim:["Diminished",[[2,3],[4,6]],"#355250"],
+aug:["Augmented",[[2,4],[4,8]],"#20294a"],
+sus2:["sus2",[[1,2],[4,7]],"#30425a"],
+sus4:["sus4",[[3,5],[4,7]],"#223144"],
+maj7:["maj7",[[2,4],[4,7],[6,11]],"#5c508e"],
+dom7:["7",[[2,4],[4,7],[6,10]],"#352d54"],
+min7:["m7",[[2,3],[4,7],[6,10]],"#473c76"]};
+const LV=[["Major chords",["maj"]],["Major & minor chords",["maj","min"]],["Major, minor & diminished",["maj","min","dim"]],["Major, minor, diminished & augmented",["maj","min","dim","aug"]],["Sus2 & sus4",["sus2","sus4"]],["Major 7, dominant 7 & minor 7",["maj7","dom7","min7"]]];
+const ROOTS="C C# Db D D# Eb E F F# Gb G G# Ab A A# Bb B".split(" ");
+const acc=n=>["𝄫","♭","","♯","𝄪"][n+2];
+const show=a=>a?L[a.l]+acc(a.a):"";
+let S={goal:10,roots:"all",day:"",done:0,auto:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem("chordQuiz")))}catch(e){}
+const save=()=>{try{localStorage.setItem("chordQuiz",JSON.stringify(S))}catch(e){}};
+let level=null,view="menu",ans,got,labels,cur,checked,last="",timer,q;
+
+function count(){
+  const d=new Date().toDateString();
+  if(S.day!==d){S.day=d;S.done=0}
+  $("count").textContent=`${S.done}/${S.goal} today`;
+}
+function go(v){
+  view=v;clearTimeout(timer);
+  if(v==="menu")for(let k=0;k<4;k++)mark(k,null);
+  for(const id of["menu","set","custom","quiz"])$(id).hidden=id!==v;
+  $("stats").hidden=v!=="set";if(v==="set")stats();
+  $("back").style.visibility=v==="menu"?"hidden":"visible";
+  count();
+  if(v==="custom")$("count").textContent="Custom mode";
+}
+const pick=a=>a[Math.random()*a.length|0];
+// questions come in short blocks: random, one note repeated, back and forth, or weak spots
+let queue=[],queueFor="";
+// share of wrong answers, softened so a single miss doesn't dominate
+const miss=k=>{const [c,t]=S.stats[k]||[0,0];return (t-c)/(t+2)};
+const weakness=([r,t])=>{const k=[miss("R"+r),miss("T"+t)];if(S.stats["Q"+r+t])k.push(miss("Q"+r+t));return k.reduce((a,b)=>a+b)/k.length};
+function block(){
+  const pool=(S.roots==="nat"?ROOTS.filter(r=>r.length<2):ROOTS).flatMap(r=>LV[level][1].map(t=>[r,t]));
+  const one=()=>pick(pool),other=(from,x)=>pick(from.filter(y=>y+""!==x+""));
+  const roll=Math.random();
+  if(roll<.3){
+    const weak=pool.filter(p=>weakness(p)>0).sort((x,y)=>weakness(y)-weakness(x)).slice(0,5);
+    if(weak.length>1){const out=[pick(weak)];while(out.length<4)out.push(other(weak,out[out.length-1]));return out}
+  }else if(roll<.7){
+    // same letter: C, C#, Db... in any chord type of the level
+    const a=one(),same=pool.filter(p=>p[0][0]===a[0][0]);
+    if(same.length>1){
+      if(roll<.5){const out=[a];while(out.length<4)out.push(other(same,out[out.length-1]));return out}
+      const b=other(same,a);return[a,b,a,b,a,b];
+    }
+  }
+  return[one(),one(),one()];
+}
+function question(){
+  clearTimeout(timer);
+  const key=level+S.roots+LV[level][1];
+  if(key!==queueFor){queue=[];queueFor=key}
+  let root,type,tries=0;
+  do{if(!queue.length)queue=block();[root,type]=queue.shift()}while(root+type===last&&++tries<20);
+  last=root+type;q=[root,type];
+  const [name,iv,col]=T[type],l=L.indexOf(root[0]),a=root[1]==="#"?1:root[1]==="b"?-1:0;
+  ans=[{l,a},...iv.map(([st,semi])=>{
+    const nl=(l+st)%7;
+    const diff=((PC[l]+a+semi-PC[nl])%12+18)%12-6;
+    return{l:nl,a:diff};
+  })];
+  labels=["Root",type==="sus2"?"Second":type==="sus4"?"Fourth":"Third","Fifth","Seventh"];
+  got=ans.map(()=>null);cur=0;checked=false;for(let k=0;k<4;k++)mark(k,null);
+  $("name").textContent=show(ans[0])+" "+name;$("name").style.background=col;
+  $("msg").textContent="";
+  draw();
+}
+function draw(){
+  if(got.some(g=>g))for(let k=0;k<4;k++)mark(k,got[k]);
+  $("slots").className=ans.length===3?"three":"";
+  $("slots").replaceChildren(...ans.map((t,i)=>{
+    const b=document.createElement("button");
+    b.className="slot"+(checked?(got[i].l===t.l&&got[i].a===t.a?" ok":" bad"):i===cur?" on":"");
+    if(got[i])b.textContent=show(got[i]);
+    else b.innerHTML=`<small>${labels[i]}</small>`;
+    b.onclick=()=>{if(!checked){cur=i;got[i]=null;mark(i,null);draw()}};
+    return b;
+  }));
+}
+function enter(l,a){
+  if(checked)return;
+  got[cur]={l,a};
+  const empty=got.indexOf(null);
+  if(empty>=0)cur=empty;
+  else{
+    checked=true;
+    const ok=got.every((g,i)=>g.l===ans[i].l&&g.a===ans[i].a);
+    count();
+    if(ok)S.done++;
+    for(const k of["all","L"+level,"R"+q[0],"T"+q[1],"Q"+q[0]+q[1]]){const s=S.stats[k]||(S.stats[k]=[0,0]);s[0]+=ok;s[1]++}
+    save();count();
+    $("msg").textContent=(ok?"Correct":"Answer: "+ans.map(show).join("  "));
+    if(S.auto)timer=setTimeout(question,ok?1200:2500);
+  }
+  draw();
+}
+// slide sideways to change note; down = flat, up = sharp, further = double; applied on release
+const pads=[...L].map((n,i)=>{
+  const b=document.createElement("button");b.textContent=n;
+  b.onclick=e=>{if(e.detail===0)enter(i,0)};
+  $("letters").append(b);
+  return b;
+});
+let y=null,a=0,note=0;
+const unmark=()=>pads.forEach((b,i)=>{b.textContent=L[i];b.classList.remove("drag")});
+const peek=()=>{
+  unmark();
+  if(!checked){
+    if(got.every(g=>!g))for(let k=0;k<4;k++)if(k!==cur)mark(k,null);
+    mark(cur,{l:note,a});
+  }
+  pads[note].classList.add("drag");pads[note].textContent=L[note]+acc(a);
+  if(!checked)$("slots").children[cur].textContent=pads[note].textContent;
+};
+// sliding to the bottom edge of the screen cancels the selection
+let off=false;
+const restore=()=>{unmark();draw();if(!checked)mark(cur,got[cur])};
+const track=e=>{
+  off=e.clientY>innerHeight-18;
+  if(off){restore();return}
+  const i=pads.findIndex(b=>e.clientX<b.getBoundingClientRect().right+3);
+  note=i<0?6:i;
+  const d=y-e.clientY,m=Math.abs(d);
+  // double accidentals need a long drag; downward it shortens only if the screen edge is close
+  const far=d>0?90:Math.min(90,Math.max(50,innerHeight-y-38));
+  a=m<24?0:Math.sign(d)*(m<far?1:2);
+  peek();
+};
+const row=$("letters");
+row.onpointerdown=e=>{y=e.clientY;e.target.setPointerCapture(e.pointerId);track(e)};
+row.onpointermove=e=>{if(y!==null)track(e)};
+const reset=()=>{y=null;restore()};
+row.onpointerup=e=>{if(y===null)return;track(e);reset();if(!off)enter(note,a)};
+row.onpointercancel=()=>{if(y!==null)reset()};
+// next question: tap anywhere (except the header), or automatic
+let ready=false;
+document.addEventListener("pointerdown",e=>{ready=!S.auto&&view==="quiz"&&checked&&!e.target.closest("header")},true);
+document.addEventListener("click",e=>{if(ready){ready=false;e.stopPropagation();question()}},true);
+document.querySelector("main").onclick=()=>{}; // lets iOS send taps on blank areas
+const advLabel=()=>$("adv").textContent=S.auto?"Automatic":"On tap";
+$("adv").onclick=()=>{S.auto=!S.auto;save();advLabel()};
+advLabel();
+LV.forEach(([d],i)=>{const b=document.createElement("button");b.className="level";b.innerHTML=`Level ${i+1}<small>${d}</small>`;b.onclick=()=>{level=i;go("quiz");question()};$("menu").append(b)});
+// custom mode
+if(!Array.isArray(S.custom))S.custom=["maj"];
+LV.push(["Custom",S.custom]);
+for(const [head,list] of [["Triads",[["maj","Major"],["min","Minor"],["dim","Diminished"],["aug","Augmented"]]],["Suspended",[["sus2","Sus 2"],["sus4","Sus 4"]]],["Seventh chords",[["maj7","Major 7"],["dom7","Dominant 7"],["min7","Minor 7"]]]]){
+  const h=document.createElement("h3");h.textContent=head;$("opts").append(h);
+  for(const [k,n] of list){
+    const lab=document.createElement("label"),c=document.createElement("input");
+    c.type="checkbox";c.checked=S.custom.includes(k);
+    c.onchange=()=>{
+      if(c.checked)S.custom.push(k);else S.custom.splice(S.custom.indexOf(k),1);
+      $("start").disabled=!S.custom.length;save();
+    };
+    lab.append(n,c);$("opts").append(lab);
+  }
+}
+$("start").disabled=!S.custom.length;
+$("start").onclick=()=>{level=6;go("quiz");question()};
+const cb=document.createElement("button");cb.className="level";cb.innerHTML="Custom<small>Choose your chord types</small>";cb.onclick=()=>go("custom");$("menu").append(cb);
+// statistics: [correct, attempted] per key
+if(!S.stats)S.stats={};
+let tab="Levels";
+function stats(){
+  const row=(n,k)=>{const [c,t]=S.stats[k]||[0,0];return`<div><span>${n}</span><span>${c}/${t}${t?` (${Math.round(100*c/t)}%)`:""}</span></div>`};
+  const rows={
+    Levels:()=>[1,2,3,4,5,6].map(n=>row("Level "+n,"L"+(n-1))).join("")+row("Custom","L6"),
+    Chords:()=>Object.keys(T).map(k=>row(T[k][0],"T"+k)).join(""),
+    Roots:()=>ROOTS.map(r=>row(r.replace("#","♯").replace(/(.)b/,"$1♭"),"R"+r)).join("")
+  };
+  $("stats").innerHTML=row("<b>All answers</b>","all")
+    +'<div class="tabs">'+Object.keys(rows).map(n=>`<button class="${n===tab?"sel":""}">${n}</button>`).join("")+"</div>"
+    +'<div class="list">'+rows[tab]()+"</div>"
+    +'<button id="reset">Reset statistics</button>';
+  for(const b of $("stats").querySelectorAll(".tabs button"))b.onclick=()=>{tab=b.textContent;stats()};
+  let armed=false;
+  $("reset").onclick=e=>{
+    if(!armed){armed=true;e.target.textContent="Tap again to reset";return}
+    S.stats={};save();stats();
+  };
+}
+// fretboard: four 3-string sets (123, 234, 345, 456), 12 frets each
+let gap=18;
+const SETY=(j,r)=>gap+j*(40+gap)+r*20,OPEN=[4,11,7,2,9,4];
+{
+  const X=i=>22+i*343/12,line=(x1,y1,x2,y2,c,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
+  let s="";
+  for(let j=0;j<4;j++){
+    s+='<g class="s">';
+    for(const f of[3,5,7,9,12])for(const r of f===12?[.5,1.5]:[1])s+=`<circle cx="${(X(f-1)+X(f))/2}" cy="${r*20}" r="3.5" fill="#efdfac" opacity=".3"/>`;
+    for(let i=1;i<=12;i++)s+=line(X(i),0,X(i),40,"#6588e4",1.5);
+    for(let r=0;r<3;r++)s+=line(22,r*20,365.75,r*20,"#8f9bb8",.4+(j+r)*.12)+`<text x="7" y="${r*20+4}" text-anchor="middle" font-size="12" font-family="-apple-system,system-ui,sans-serif" font-weight="700" fill="#9d957b">${"eBGDAE"[j+r]}</text>`;
+    s+=`<rect x="19" y="${-2}" width="3" height="44" rx="1.5" fill="#9d957b"/>`;
+    s+='</g>';
+  }
+  $("neck").innerHTML=s+'<path id="links" fill="none" stroke="#efdfac" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/>'+[0,1,2,3].map(k=>('<g class="m">'+(k?'<circle r="8" fill="#efdfac"/>':'<rect x="-8" y="-8" width="16" height="16" rx="3" fill="#efdfac"/>')+'<text y="4.6" text-anchor="middle" font-size="13" font-weight="700" fill="#191f2d"></text></g>').repeat(24)).join("");
+}
+// each chord tone has its own layer: one marker per string in every set
+const layer=[];
+// join each close-voiced triad shape (root position and inversions) on every string set
+function link(){
+  let d="";
+  const used=new Set();
+  if(ans&&ans.length===3&&layer[0]&&layer[1]&&layer[2]){
+    const p=[...new Set([0,1,2].map(k=>(PC[layer[k].l]+layer[k].a+12)%12))].sort((a,b)=>a-b);
+    const open=[64,59,55,50,45,40];
+    if(p.length===3)for(let j=0;j<4;j++)for(let f=0;f<=12;f++){
+      const i=p.indexOf((open[j+2]+f)%12);
+      if(i<0)continue;
+      let pitch=open[j+2]+f;
+      const frets=[0,0,f];
+      for(const r of[1,0]){
+        pitch+=(p[(i+2-r)%3]-pitch%12+12)%12;
+        frets[r]=pitch-open[j+r];
+      }
+      if(frets.every(x=>x>=0&&x<=12)&&frets.forEach((x,r)=>used.add(`${j} ${r} ${x}`))===undefined)d+="M"+frets.map((x,r)=>`${x?22+(x-.5)*343/12:8} ${SETY(j,r)}`).join("L");
+    }
+  }
+  $("links").setAttribute("d",d);
+  // fade any marker that no line touches
+  $("neck").querySelectorAll(".m").forEach((g,i)=>{
+    const o=g.style.opacity;
+    if(!o||o==="0")return;
+    // a solid dim colour, not transparency, so the string stays hidden underneath
+    g.firstChild.setAttribute("fill",!d||used.has(`${i%12/3|0} ${i%3} ${g.dataset.f}`)?"#efdfac":"#646259");
+  });
+}
+function mark(k,n){
+  layer[k]=n;
+  [...$("neck").querySelectorAll(".m")].slice(k*24,k*24+24).forEach((g,i)=>{
+    if(!n){g.style.opacity=0;return}
+    const j=i%12/3|0,r=i%3,open=i>=12;
+    if(open&&(PC[n.l]+n.a-OPEN[j+r]+24)%12){g.style.opacity=0;return}
+    const f=(PC[n.l]+n.a-OPEN[j+r]+23)%12+1;
+    g.dataset.f=open?0:f;
+    g.dataset.x=open?8:22+(f-.5)*343/12;
+    g.style.transform=`translate(${g.dataset.x}px,${SETY(j,r)}px)`;
+    g.style.opacity=1;
+    // chord degree: 1, 3 (2 or 4 in sus chords), 5, 7
+    g.querySelector("text").textContent=[1,{Second:2,Fourth:4}[labels[1]]||3,5,7][k];
+
+  });
+  link();
+}
+// share the free height equally: above, between and below the four sets
+new ResizeObserver(()=>{
+  const b=$("board"),w=b.clientWidth;if(!w)return;
+  b.style.minHeight=w*250/366+"px";
+  const h=b.clientHeight*366/w;gap=Math.max(18,(h-160)/5);
+  $("neck").setAttribute("viewBox",`0 0 366 ${h}`);
+  $("neck").querySelectorAll(".s").forEach((g,j)=>g.setAttribute("transform",`translate(0 ${SETY(j,0)})`));
+  $("neck").querySelectorAll(".m").forEach((g,i)=>{if(g.dataset.x)g.style.transform=`translate(${g.dataset.x}px,${SETY(i%12/3|0,i%3)}px)`});
+  link();
+}).observe($("board"));
+$("back").onclick=()=>go("menu");
+let back="menu";
+$("gear").onclick=()=>{
+  if(view!=="set"){back=view;go("set");return}
+  go(back);if(back==="quiz"){if(checked)question();else draw()}
+};
+for(const k of["goal","roots"]){$(k).value=S[k];$(k).onchange=e=>{S[k]=k==="goal"?+e.target.value:e.target.value;save();count()}}
+go("menu");
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body></html>
